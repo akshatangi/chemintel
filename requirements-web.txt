@@ -1,0 +1,5 @@
+streamlit
+fastapi
+uvicorn
+python-multipart
+pypdf>=3.17
