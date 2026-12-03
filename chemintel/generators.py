@@ -4,7 +4,7 @@ hf     : local Hugging Face model (optionally with a LoRA adapter). CPU is slow 
 openai : any OpenAI-compatible chat endpoint (OpenAI, Ollama at http://localhost:11434/v1, LM Studio, vLLM, ...).
 Nothing here ships a key or a model; the user supplies them.
 """
-import json, os, urllib.request
+import json, os, re, urllib.request
 
 
 class HFGenerator:
@@ -50,6 +50,36 @@ RAG_QA_TEMPLATE = (
     + NO_ANSWER + "\n\n{ctx}\nQuestion: {q}\nAnswer:")
 
 
+_DECLINE_PATTERNS = [
+    r"(passages?|documents?|context|excerpts?|sources?|text|retrieved (?:text|material|information))\W[^.\n]{0,80}?"
+    r"(do(?:es)? not|don'?t|doesn'?t|did not|cannot|can'?t|fail(?:s)? to|lack|insufficient|not enough)\W[^.\n]{0,60}?"
+    r"(contain|include|provide|mention|state|specify|cover|address|explain|describe|discuss|answer|have|enough|sufficient|reference|say)",
+    r"(not|insufficient|no)\s+(enough|sufficient)\s+(information|context|detail|evidence)",
+    r"no\s+(relevant|direct|explicit)\s+(information|passage|mention|answer|evidence)",
+    r"(cannot|can'?t|unable to|not able to)\s+(be\s+)?(answer|answered|determine|determined|find)",
+    r"not\s+(explicitly\s+)?(mentioned|referenced|stated|covered|discussed|found|provided|addressed)\s+in\s+(the\s+)?(provided|retrieved|given)?\s*(passages?|documents?|text|context|sources?)",
+    r"outside\s+(of\s+)?(the\s+)?(provided|retrieved|given)?\s*(passages?|documents?|context)",
+    r"(without|beyond)\s+(the\s+)?(provided|retrieved|given)\s+(passages?|documents?|context)",
+]
+_DECLINE_RE = [re.compile(x, re.I) for x in _DECLINE_PATTERNS]
+
+
+def is_decline(text):
+    """True if the model declined to answer from the passages, in the exact wording or any paraphrase.
+    Small models rarely copy the required sentence, so this also matches common decline phrasings anywhere in the reply."""
+    t = " ".join((text or "").split())
+    if not t:
+        return True
+    if not (NO_ANSWER.lower() in t.lower() or any(r.search(t) for r in _DECLINE_RE)):
+        return False
+    # Hedge-then-answer: "The passages do not say this directly. However, based on passage [1], pH = 2."
+    # If any sentence that is not itself a decline cites a passage, treat the reply as grounded.
+    for sent in re.split(r"(?<=[.!?])\s+|\n+", t):
+        if re.search(r"\[\d+\]", sent) and not any(r.search(sent) for r in _DECLINE_RE):
+            return False
+    return True
+
+
 def build_rag_prompt(question, passages, max_chars=900):
     ctx = "Retrieved passages (ChemPile text, may be irrelevant):\n" + "\n".join(
         f"[{i}] {p['text'][:max_chars]}" for i, p in enumerate(passages, 1)) if passages else ""
@@ -72,17 +102,29 @@ def build_fallback_prompt(question):
     return FALLBACK_TEMPLATE.format(q=question)
 
 
+_NOT_CHEM_RE = re.compile(r"(not|isn'?t|is not)\s+(a\s+)?(about|related to|a question about|really about|regarding)?\s*(a\s+)?chemistry|"
+                          r"(unrelated|not related|does not (look|seem) to be)\b[^.\n]{0,40}chemistry|outside (the scope of )?chemistry", re.I)
+
+
+def is_not_chemistry(text):
+    """Exact marker anywhere, or a short reply that says the question is not about chemistry."""
+    if NOT_CHEMISTRY in (text or "").upper().replace(" ", "_"):
+        return True
+    head = " ".join((text or "").split())[:160]
+    return bool(_NOT_CHEM_RE.search(head))
+
+
 def answer_question(gen, question, passages, temperature=0.2, allow_general=True):
     """Returns (text, mode). mode is one of: 'documents', 'general', 'not_chemistry', 'declined'.
     1) strict answer from the passages; 2) if the passages are not enough, answer from the model's own knowledge
     (labelled by the caller as not from the documents) or say the question is not about chemistry."""
     if passages:
         out = gen.generate(build_rag_prompt(question, passages), temperature=temperature)
-        if NO_ANSWER.lower() not in out.lower():
+        if not is_decline(out):
             return out, "documents"
     if not allow_general:
         return NO_ANSWER, "declined"
     out = gen.generate(build_fallback_prompt(question), temperature=temperature)
-    if NOT_CHEMISTRY in out.upper().replace(" ", "_"):
+    if is_not_chemistry(out):
         return NOT_CHEMISTRY_MESSAGE, "not_chemistry"
     return out, "general"
