@@ -54,3 +54,35 @@ def build_rag_prompt(question, passages, max_chars=900):
     ctx = "Retrieved passages (ChemPile text, may be irrelevant):\n" + "\n".join(
         f"[{i}] {p['text'][:max_chars]}" for i, p in enumerate(passages, 1)) if passages else ""
     return RAG_QA_TEMPLATE.format(ctx=ctx, q=question)
+
+
+NOT_CHEMISTRY = "NOT_CHEMISTRY"
+NOT_CHEMISTRY_MESSAGE = "This question does not look like a chemistry question, so ChemIntel will not answer it. Please ask something about chemistry."
+
+FALLBACK_TEMPLATE = (
+    "You are a careful chemistry assistant. The question below could not be answered from the document collection. "
+    "If it is NOT about chemistry (including chemical engineering, materials, lab work, safety data), reply with exactly: "
+    + NOT_CHEMISTRY + "\n"
+    "If it is about chemistry, answer it from your own general chemistry knowledge. Be concise, show formulas and steps, "
+    "and say so plainly if you are unsure. Do not invent numbers, experimental results or the user's own data; "
+    "if the question depends on data you were not given, say what is missing.\n\nQuestion: {q}\nAnswer:")
+
+
+def build_fallback_prompt(question):
+    return FALLBACK_TEMPLATE.format(q=question)
+
+
+def answer_question(gen, question, passages, temperature=0.2, allow_general=True):
+    """Returns (text, mode). mode is one of: 'documents', 'general', 'not_chemistry', 'declined'.
+    1) strict answer from the passages; 2) if the passages are not enough, answer from the model's own knowledge
+    (labelled by the caller as not from the documents) or say the question is not about chemistry."""
+    if passages:
+        out = gen.generate(build_rag_prompt(question, passages), temperature=temperature)
+        if NO_ANSWER.lower() not in out.lower():
+            return out, "documents"
+    if not allow_general:
+        return NO_ANSWER, "declined"
+    out = gen.generate(build_fallback_prompt(question), temperature=temperature)
+    if NOT_CHEMISTRY in out.upper().replace(" ", "_"):
+        return NOT_CHEMISTRY_MESSAGE, "not_chemistry"
+    return out, "general"
