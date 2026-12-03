@@ -128,13 +128,18 @@ NOT_CHEMISTRY_MESSAGE = "This question does not look like a chemistry question, 
 
 FALLBACK_TEMPLATE = (
     "You are a friendly, knowledgeable chemistry tutor. The document collection did not cover the question below, "
-    "so answer it fully from your own chemistry knowledge, the way you would explain it to a student: "
-    "a clear explanation of the concept and the reasoning, with formulas and worked steps where they help. "
+    "so answer it from your own chemistry knowledge, the way you would explain it to a student. "
+    "Be brief and direct: a few sentences, about 100 words at most, in plain text with no headings, no bullet lists and no long examples. "
+    "Give the key formula or value only if it is really needed. "
     "Do not refuse and do not mention missing documents or passages. "
     "Only if the question is NOT about chemistry (including chemical engineering, materials, lab work, safety data), "
     "reply with exactly: " + NOT_CHEMISTRY + "\n"
     "The one limit: never make up experimental results or the user's own measurements; "
     "if the question depends on data you were not given, explain the method and say what is missing.\n\nQuestion: {q}\nAnswer:")
+
+
+FALLBACK_MAX_TOKENS = 1200
+FALLBACK_MAX_TOKENS_GROQ = 2000  # reasoning model: thinking tokens count too
 
 
 def build_fallback_prompt(question):
@@ -169,12 +174,12 @@ def answer_question(gen, question, passages, temperature=0.2, allow_general=True
     out = None
     if fallback_gen is not None:
         try:
-            out = fallback_gen.generate(build_fallback_prompt(question), temperature=temperature)
+            out = fallback_gen.generate(build_fallback_prompt(question), temperature=temperature, max_new_tokens=FALLBACK_MAX_TOKENS_GROQ)
             mode = "groq"
         except Exception:
             out, mode = None, "groq_failed"
     if out is None:
-        out = gen.generate(build_fallback_prompt(question), temperature=temperature)
+        out = gen.generate(build_fallback_prompt(question), temperature=temperature, max_new_tokens=FALLBACK_MAX_TOKENS)
     if is_not_chemistry(out):
         return NOT_CHEMISTRY_MESSAGE, "not_chemistry"
     return out, mode
