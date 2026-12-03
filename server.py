@@ -38,6 +38,7 @@ class Ask(BaseModel):
     source: str = "chempile"      # chempile | pdf | both
     allow_general: bool = True
     temperature: float = 0.2
+    use_fallback: bool = True     # online (Groq) fallback switch from the UI
 
 
 @app.get("/api/status")
@@ -67,7 +68,7 @@ def ask(a: Ask):
     out_passages = [{"n": i, "score": round(p["score"], 2), "source": p["source"], "text": p["text"]} for i, p in enumerate(passages, 1)]
     try:
         gen = OpenAICompatGenerator(MODEL, BASE_URL, None)
-        fb = GroqGenerator(GROQ_MODEL) if GroqGenerator.key_available() else None
+        fb = GroqGenerator(GROQ_MODEL) if (a.use_fallback and GroqGenerator.key_available()) else None
         text, mode = answer_question(gen, q, passages, temperature=a.temperature, allow_general=a.allow_general, fallback_gen=fb)
     except Exception as e:
         return {"answer": None, "mode": "error", "error": f"Generator failed: {e}", "passages": out_passages}
