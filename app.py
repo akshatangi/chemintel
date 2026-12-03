@@ -4,6 +4,7 @@ Without a generator it shows the retrieved passages only; it never invents an an
 import os, sys
 import streamlit as st
 sys.path.insert(0, os.path.dirname(__file__))
+from chemintel.envfile import load_env; load_env()  # reads .env in the repo root
 from chemintel.bm25 import BM25Index
 from chemintel.pdfqa import build_pdf_index, search_many
 from chemintel.generators import HFGenerator, OpenAICompatGenerator, GroqGenerator, GROQ_DEFAULT_MODEL, answer_question
