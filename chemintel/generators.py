@@ -76,6 +76,7 @@ RAG_QA_TEMPLATE = (
     "You may use numbers and constants that are stated in the question itself, and you may apply a formula "
     "that appears in the passages to them; show the formula and the steps. "
     "Do not use outside knowledge. Do not invent numbers, results, experiments or the user's data. "
+    "Answer directly. Never comment on what the passages do or do not contain, and never say you are using general knowledge. "
     "Cite each passage you use as [1], [2]. If the passages do not contain the formula or facts needed, reply with exactly: "
     + NO_ANSWER + "\n\n{ctx}\nQuestion: {q}\nAnswer:")
 
@@ -116,6 +117,44 @@ def is_decline(text):
             return False
     return True
 
+
+_META_PAREN_RE = re.compile(r"\s*\((?=[^()]*\b(?:not|outside|beyond|isn'?t|aren'?t)\b)[^()]*(?:passages?|documents?|context|excerpts?|sources?)[^()]*\)", re.I)
+_GENERAL_LEAD_RE = re.compile(r"^\s*(?:(?:however|but|that said|nevertheless|still|nonetheless)\b[,\s]*)?"
+    r"(?:based on|using|from|according to|drawing on|relying on)\s+(?:general|standard|basic|common|well[- ]known|established)\s+"
+    r"(?:chemical\s+|chemistry\s+)?(?:principles|knowledge|chemistry|facts)\s*,?\s*", re.I)
+_BUT_LEAD_RE = re.compile(r"^\s*(?:however|but|that said|nevertheless|nonetheless)\b,?\s+", re.I)
+
+def _cap(s):
+    return s[:1].upper() + s[1:] if s else s
+
+def clean_answer(text):
+    """Remove decline and meta sentences ("The passages do not contain...", "(not provided in these passages)",
+    "However, based on general principles,") from a reply that also contains a real answer.
+    Keeps citations like [1]. If nothing would remain, returns the text unchanged."""
+    if not text or not text.strip():
+        return text
+    out_lines, dropped = [], False
+    for line in text.split("\n"):
+        if not line.strip():
+            out_lines.append(line)
+            continue
+        kept = []
+        for sent in re.split(r"(?<=[.!?])\s+", line):
+            s = _META_PAREN_RE.sub("", sent)
+            s2 = _GENERAL_LEAD_RE.sub("", s)
+            if s2 != s:
+                s = _cap(s2)
+            if not re.search(r"\[\d+\]", s) and (NO_ANSWER.lower() in s.lower() or any(r.search(s) for r in _DECLINE_RE)):
+                dropped = True
+                continue
+            if dropped and not kept and not any(out_lines):
+                s = _cap(_BUT_LEAD_RE.sub("", s))
+            if s.strip():
+                kept.append(s)
+        if kept:
+            out_lines.append(" ".join(kept))
+    res = re.sub(r"\n{3,}", "\n\n", "\n".join(out_lines)).strip()
+    return res if res else text
 
 def build_rag_prompt(question, passages, max_chars=900):
     ctx = "Retrieved passages (ChemPile text, may be irrelevant):\n" + "\n".join(
@@ -167,7 +206,7 @@ def answer_question(gen, question, passages, temperature=0.2, allow_general=True
     if passages:
         out = gen.generate(build_rag_prompt(question, passages), temperature=temperature)
         if not is_decline(out):
-            return out, "documents"
+            return clean_answer(out), "documents"
     if not allow_general:
         return NO_ANSWER, "declined"
     mode = "general"
