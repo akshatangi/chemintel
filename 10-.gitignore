@@ -1,0 +1,16 @@
+__pycache__/
+*.pyc
+*.bak*
+.venv/
+chemintelenv/
+.DS_Store
+data/
+data3000/bm25.pkl
+data3000/valid.jsonl
+results/
+eval_results/
+*.pkl
+# future corpora and indexes (data3000/train.jsonl is already committed and stays)
+data*/bm25.pkl
+data*/train.jsonl
+data*/valid.jsonl
