@@ -14,3 +14,5 @@ eval_results/
 data*/bm25.pkl
 data*/train.jsonl
 data*/valid.jsonl
+
+.env
