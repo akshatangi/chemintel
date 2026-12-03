@@ -30,7 +30,7 @@ class OpenAICompatGenerator:
         self.model, self.base_url = model, base_url.rstrip("/")
         self.api_key = api_key or os.environ.get("OPENAI_API_KEY", "none")
 
-    def generate(self, prompt, max_new_tokens=300, temperature=0.2):
+    def generate(self, prompt, max_new_tokens=800, temperature=0.2):
         body = json.dumps({"model": self.model, "messages": [{"role": "user", "content": prompt}],
                            "max_tokens": max_new_tokens, "temperature": temperature}).encode()
         req = urllib.request.Request(self.base_url + "/chat/completions", data=body,
@@ -39,10 +39,15 @@ class OpenAICompatGenerator:
             return json.loads(r.read())["choices"][0]["message"]["content"].strip()
 
 
+NO_ANSWER = "The retrieved passages do not contain enough information to answer this."
+
 RAG_QA_TEMPLATE = (
-    "You are a chemistry assistant. Use the retrieved passages when they help. "
-    "Cite passages you use as [1], [2]. If the passages do not contain the answer, say so clearly "
-    "and answer from general knowledge, marking it as such.\n\n{ctx}\nQuestion: {q}\nAnswer:")
+    "You are a careful chemistry assistant. Base your answer on the retrieved passages below. "
+    "You may use numbers and constants that are stated in the question itself, and you may apply a formula "
+    "that appears in the passages to them; show the formula and the steps. "
+    "Do not use outside knowledge. Do not invent numbers, results, experiments or the user's data. "
+    "Cite each passage you use as [1], [2]. If the passages do not contain the formula or facts needed, reply with exactly: "
+    + NO_ANSWER + "\n\n{ctx}\nQuestion: {q}\nAnswer:")
 
 
 def build_rag_prompt(question, passages, max_chars=900):

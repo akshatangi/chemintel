@@ -16,3 +16,6 @@ Any model adapter trained on that text is likely a derivative as well; check wit
 
 Please cite: Mirza et al., "ChemPile: A 250GB Diverse and Curated Dataset for Chemical Foundation Models" (arXiv:2505.12534, https://arxiv.org/abs/2505.12534)
 and Mirza et al., "Are large language models superhuman chemists?" (arXiv:2404.01475) for ChemBench.
+
+## Note on `data3000/train.jsonl`
+This repo includes a 3,000-document text subset of ChemPile-Education (`data3000/train.jsonl`), used as the retrieval corpus. It stays under the dataset's licence (CC BY-NC-SA 4.0: non-commercial, attribution, share-alike). We did not verify the licence of every underlying LibreTexts page. The BM25 index is not included; rebuild it with `scripts/02_build_index.py`.

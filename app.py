@@ -27,16 +27,16 @@ def get_generator(kind, model, adapter, base_url, key):
 
 with st.sidebar:
     st.header("Settings")
-    index_path = st.text_input("BM25 index file", "data/bm25.pkl")
+    index_path = st.text_input("BM25 index file", "data10000/bm25.pkl" if os.path.exists("data10000/bm25.pkl") else "data3000/bm25.pkl")
     k = st.slider("Passages to retrieve", 1, 8, 3)
-    kind = st.selectbox("Generator", ["None (retrieval only)", "Local Hugging Face model", "OpenAI-compatible endpoint (e.g. Ollama)"])
+    kind = st.selectbox("Generator", ["None (retrieval only)", "Local Hugging Face model", "OpenAI-compatible endpoint (e.g. LM Studio, Ollama)"], index=2)
     model = base_url = key = adapter = ""
     if kind.startswith("Local"):
         model = st.text_input("Model", "HuggingFaceTB/SmolLM2-1.7B-Instruct")
         adapter = st.text_input("LoRA adapter folder (optional)", "")
     elif kind.startswith("OpenAI"):
-        model = st.text_input("Model name", "qwen2.5:1.5b")
-        base_url = st.text_input("Base URL", "http://localhost:11434/v1")
+        model = st.text_input("Model name", "mistralai/ministral-3-3b")
+        base_url = st.text_input("Base URL", "http://localhost:1234/v1")
         key = st.text_input("API key (kept in this session only)", "", type="password")
     temp = st.slider("Temperature", 0.0, 1.0, 0.2)
     source = st.radio("Knowledge source", ["ChemPile index", "Uploaded PDF", "Both"])

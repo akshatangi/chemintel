@@ -1,0 +1,8 @@
+# Local Hugging Face generation, ChemBench evaluation and QLoRA training (Colab / GPU machine). Versions not pinned.
+-r requirements.txt
+torch
+transformers
+peft
+accelerate
+datasets
+# bitsandbytes   # GPU QLoRA only; install separately on a CUDA machine
