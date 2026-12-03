@@ -99,7 +99,7 @@ if st.button("Ask", type="primary") and q.strip():
                     st.write(text)
                 elif mode in ("groq", "groq_failed"):
                     if mode == "groq":
-                        st.warning(f"Not found in the documents. Answered by the Groq model ({groq_model}), not from the documents, so verify it.")
+                        pass
                     else:
                         st.warning("Not found in the documents. Groq could not be reached, so the local model answered from its own knowledge. Not from the documents, so verify it.")
                     st.write(text)
