@@ -1,0 +1,6 @@
+# Light install: retrieval app + OpenAI-compatible generator (LM Studio, Ollama). No GPU packages.
+streamlit
+pypdf>=3.17
+# Only for tests/test_units.py (PDF test):
+# fpdf2
+# pyarrow, protobuf; pip install --no-deps ord-schema   # only for scripts/07_import_ord.py
