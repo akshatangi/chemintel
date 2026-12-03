@@ -16,6 +16,9 @@ model you connect, and evaluates on ChemBench multiple-choice questions with and
 | Datasheet field extraction (`chemintel/datasheet.py`) | **Regex method run on 3 real public data sheets and compared by hand** (0 wrong values, but misses some; see `docs/REAL_DATA_EVAL.md`), plus unit tests. Heuristic, not validated by a chemist. LLM method: code and fake-model test only, never run with a real model |
 | Reaction precedent retrieval (`chemintel/reactions.py`, importer `scripts/07_import_ord.py`) | **Run on 750 real ORD reactions** (one narrow N-arylation subset) with hand-read query checks, plus unit tests on synthetic records. Word-based retrieval, no structure search, no feasibility or yield prediction. ORD data is not shipped (CC BY-SA 4.0). See `docs/REAL_DATA_EVAL.md` |
 
+## Optional Groq fallback (prototype)
+When the documents do not answer, the question can go to Groq (`openai/gpt-oss-120b`, changeable in the sidebar) instead of the local model. Set your key in the terminal before starting the app: `export GROQ_API_KEY=...` (never put it in a file). Only the question text is sent. No key: the local model answers as before. These answers are labelled "not from the documents".
+
 ## Pilot evaluation (12 questions, small, not a benchmark)
 `chemintel_eval.py` runs 12 hand-written chemistry questions through three conditions on the same local model (LM Studio, `mistralai/ministral-3-3b`):
 A direct (no retrieval), B retrieval with a permissive prompt, C retrieval with the strict, passage-only prompt now in `chemintel/generators.py`.
