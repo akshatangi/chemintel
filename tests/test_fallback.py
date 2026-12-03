@@ -43,6 +43,20 @@ GOOD = ["The retrieved passages do not contain enough information to answer this
         "A 0.01 M HCl solution is a strong acid, so pH = -log10(0.01) = 2 [1].",
         "Salt lowers the vapor pressure, so a higher temperature is needed to boil [2]."]
 
+SALT2 = ("The retrieved passages [1], [2], and [3] explicitly mention that adding salt to water raises its boiling point, but they do not provide a quantitative explanation or formula for how much it increases.\n\n"
+         "Since no specific numerical values, constants (e.g., \u0394T_b), or formulas (such as the Colligative Property Equation for boiling-point elevation) are given in the passages, I cannot derive an answer based on them.\n\n"
+         "The retrieved passages do not contain enough information to answer.")
+HCL = ("The retrieved passages do not contain enough information to answer this directly.\n\nHowever, based on passage [1], we can infer a general approach for a strong acid like HCl: "
+       "the initial concentration of [H3O+] equals the acid concentration because it fully dissociates. Thus pH = -log(Molarity of HCl).\n\n"
+       "Calculation for 0.01 M HCl: pH = -log(0.01) = 2.00. This matches the expected result from passage [1], where a similar calculation was used for 0.01 M HCl.")
+
+def test_cited_but_declined_reply():
+    assert is_decline(SALT2)
+    assert is_decline("Passage [1] mentions salt. The passages do not explain why. I cannot answer this.")
+    g = G([SALT2, "Own knowledge answer"]); assert answer_question(g, "q", P) == ("Own knowledge answer", "general")
+    assert not is_decline(HCL)
+    g = G([HCL]); assert answer_question(g, "q", P) == (HCL, "documents")
+
 def test_is_decline():
     for x in PARAPHRASES: assert is_decline(x), x
     for x in GOOD: assert not is_decline(x), x
