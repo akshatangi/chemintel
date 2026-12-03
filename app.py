@@ -30,14 +30,8 @@ with st.sidebar:
     index_path = st.text_input("BM25 index file", "data10000/bm25.pkl" if os.path.exists("data10000/bm25.pkl") else "data3000/bm25.pkl")
     k = st.slider("Passages to retrieve", 1, 8, 3)
     allow_general = st.checkbox("If the documents have no answer, answer chemistry questions from the model's own knowledge", value=True)
-    use_groq = st.checkbox("Use Groq (cloud model) for questions the documents don't cover", value=True,
-                           help="Needs GROQ_API_KEY set in the terminal before starting the app. Only the question text is sent. Without a key the local model is used.")
-    groq_model = st.text_input("Groq model", GROQ_DEFAULT_MODEL) if use_groq else GROQ_DEFAULT_MODEL
-    if use_groq:
-        if GroqGenerator.key_available():
-            st.caption("GROQ_API_KEY found.")
-        else:
-            st.caption("GROQ_API_KEY not set: the local model will answer these.")
+    use_groq = True
+    groq_model = os.environ.get("GROQ_MODEL") or GROQ_DEFAULT_MODEL
     kind = st.selectbox("Generator", ["None (retrieval only)", "Local Hugging Face model", "OpenAI-compatible endpoint (e.g. LM Studio, Ollama)"], index=2)
     model = base_url = key = adapter = ""
     if kind.startswith("Local"):
