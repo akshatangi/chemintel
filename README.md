@@ -3,6 +3,9 @@
 A runnable package built on 26 Nov 2026. It retrieves passages from a ChemPile-Education (LibreTexts) subset, answers with a language
 model you connect, and evaluates on ChemBench multiple-choice questions with and without retrieval.
 
+### Keys and settings (.env)
+Copy `.env.example` to `.env` (git-ignored) and fill in `GROQ_API_KEY` (optional `GROQ_MODEL`) and `OPENAI_API_KEY` (your LM Studio token). `app.py` loads it at start, so you do not need to `export` them each time. Variables already set in the terminal take priority, and empty values are ignored. No extra package is needed.
+
 ## Status, stated plainly
 | Part | Status |
 |---|---|
