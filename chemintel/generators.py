@@ -39,6 +39,36 @@ class OpenAICompatGenerator:
             return json.loads(r.read())["choices"][0]["message"]["content"].strip()
 
 
+GROQ_URL = "https://api.groq.com/openai/v1"
+GROQ_DEFAULT_MODEL = "openai/gpt-oss-120b"
+
+
+class GroqGenerator(OpenAICompatGenerator):
+    """Groq's OpenAI-compatible API. The key comes only from the GROQ_API_KEY environment variable (never stored in the repo).
+    Only the question text is sent."""
+    def __init__(self, model=GROQ_DEFAULT_MODEL, api_key=None):
+        super().__init__(model, GROQ_URL, api_key or os.environ.get("GROQ_API_KEY", ""))
+
+    @staticmethod
+    def key_available():
+        return bool(os.environ.get("GROQ_API_KEY", "").strip())
+
+    def generate(self, prompt, max_new_tokens=1500, temperature=0.2):
+        body = json.dumps({"model": self.model, "messages": [{"role": "user", "content": prompt}],
+                           "max_tokens": max_new_tokens, "temperature": temperature}).encode()
+        req = urllib.request.Request(self.base_url + "/chat/completions", data=body,
+                                     headers={"Content-Type": "application/json", "Authorization": "Bearer " + self.api_key,
+                                              "User-Agent": "chemintel/1.0"})
+        try:
+            with urllib.request.urlopen(req, timeout=60) as r:
+                out = json.loads(r.read())["choices"][0]["message"].get("content") or ""
+        except urllib.error.HTTPError as e:
+            raise RuntimeError(f"Groq HTTP {e.code}: {e.read()[:200].decode('utf-8', 'replace')}")
+        if not out.strip():
+            raise RuntimeError("Groq returned an empty reply")
+        return out.strip()
+
+
 NO_ANSWER = "The retrieved passages do not contain enough information to answer this."
 
 RAG_QA_TEMPLATE = (
@@ -123,8 +153,10 @@ def is_not_chemistry(text):
     return bool(_NOT_CHEM_RE.search(head))
 
 
-def answer_question(gen, question, passages, temperature=0.2, allow_general=True):
-    """Returns (text, mode). mode is one of: 'documents', 'general', 'not_chemistry', 'declined'.
+def answer_question(gen, question, passages, temperature=0.2, allow_general=True, fallback_gen=None):
+    """Returns (text, mode). mode is one of: 'documents', 'general', 'groq', 'groq_failed', 'not_chemistry', 'declined'.
+    fallback_gen (e.g. GroqGenerator) answers when the documents do not; it only ever receives the question text.
+    If it fails, the local model answers instead and mode is 'groq_failed'.
     1) strict answer from the passages; 2) if the passages are not enough, answer from the model's own knowledge
     (labelled by the caller as not from the documents) or say the question is not about chemistry."""
     if passages:
@@ -133,7 +165,16 @@ def answer_question(gen, question, passages, temperature=0.2, allow_general=True
             return out, "documents"
     if not allow_general:
         return NO_ANSWER, "declined"
-    out = gen.generate(build_fallback_prompt(question), temperature=temperature)
+    mode = "general"
+    out = None
+    if fallback_gen is not None:
+        try:
+            out = fallback_gen.generate(build_fallback_prompt(question), temperature=temperature)
+            mode = "groq"
+        except Exception:
+            out, mode = None, "groq_failed"
+    if out is None:
+        out = gen.generate(build_fallback_prompt(question), temperature=temperature)
     if is_not_chemistry(out):
         return NOT_CHEMISTRY_MESSAGE, "not_chemistry"
-    return out, "general"
+    return out, mode
