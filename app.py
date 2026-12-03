@@ -6,7 +6,7 @@ import streamlit as st
 sys.path.insert(0, os.path.dirname(__file__))
 from chemintel.bm25 import BM25Index
 from chemintel.pdfqa import build_pdf_index, search_many
-from chemintel.generators import HFGenerator, OpenAICompatGenerator, answer_question
+from chemintel.generators import HFGenerator, OpenAICompatGenerator, GroqGenerator, GROQ_DEFAULT_MODEL, answer_question
 
 st.set_page_config(page_title="ChemIntel", layout="wide")
 st.title("ChemIntel: retrieval-grounded chemistry assistant")
@@ -30,6 +30,14 @@ with st.sidebar:
     index_path = st.text_input("BM25 index file", "data10000/bm25.pkl" if os.path.exists("data10000/bm25.pkl") else "data3000/bm25.pkl")
     k = st.slider("Passages to retrieve", 1, 8, 3)
     allow_general = st.checkbox("If the documents have no answer, answer chemistry questions from the model's own knowledge", value=True)
+    use_groq = st.checkbox("Use Groq (cloud model) for questions the documents don't cover", value=True,
+                           help="Needs GROQ_API_KEY set in the terminal before starting the app. Only the question text is sent. Without a key the local model is used.")
+    groq_model = st.text_input("Groq model", GROQ_DEFAULT_MODEL) if use_groq else GROQ_DEFAULT_MODEL
+    if use_groq:
+        if GroqGenerator.key_available():
+            st.caption("GROQ_API_KEY found.")
+        else:
+            st.caption("GROQ_API_KEY not set: the local model will answer these.")
     kind = st.selectbox("Generator", ["None (retrieval only)", "Local Hugging Face model", "OpenAI-compatible endpoint (e.g. LM Studio, Ollama)"], index=2)
     model = base_url = key = adapter = ""
     if kind.startswith("Local"):
@@ -86,12 +94,19 @@ if st.button("Ask", type="primary") and q.strip():
             try:
                 with st.spinner("Generating..."):
                     gen = get_generator(kind, model, adapter, base_url, key)
-                    text, mode = answer_question(gen, q, passages, temperature=temp, allow_general=allow_general)
+                    fb = GroqGenerator(groq_model) if (use_groq and GroqGenerator.key_available()) else None
+                    text, mode = answer_question(gen, q, passages, temperature=temp, allow_general=allow_general, fallback_gen=fb)
                 if mode == "documents":
                     st.caption("Answer based on the retrieved passages.")
                     st.write(text)
                 elif mode == "general":
                     st.warning("Not found in the documents. The answer below comes from the model's own knowledge and is not backed by the sources, so verify it.")
+                    st.write(text)
+                elif mode in ("groq", "groq_failed"):
+                    if mode == "groq":
+                        st.warning(f"Not found in the documents. Answered by the Groq model ({groq_model}), not from the documents, so verify it.")
+                    else:
+                        st.warning("Not found in the documents. Groq could not be reached, so the local model answered from its own knowledge. Not from the documents, so verify it.")
                     st.write(text)
                 elif mode == "not_chemistry":
                     st.info(text)
