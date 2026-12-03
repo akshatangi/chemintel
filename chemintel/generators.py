@@ -60,6 +60,9 @@ _DECLINE_PATTERNS = [
     r"not\s+(explicitly\s+)?(mentioned|referenced|stated|covered|discussed|found|provided|addressed)\s+in\s+(the\s+)?(provided|retrieved|given)?\s*(passages?|documents?|text|context|sources?)",
     r"outside\s+(of\s+)?(the\s+)?(provided|retrieved|given)?\s*(passages?|documents?|context)",
     r"(without|beyond)\s+(the\s+)?(provided|retrieved|given)\s+(passages?|documents?|context)",
+    r"\b(they|these|those|it)\s+(do(?:es)?\s+not|don'?t|doesn'?t)\s+(provide|contain|give|explain|include|state|specify)",
+    r"\b(i|we)\s+(cannot|can'?t|am unable to|are unable to)\s+(derive|answer|explain|conclude|determine|give|provide)",
+    r"(no|not any)\s+(specific|quantitative|numerical)\s+(values?|formulas?|explanations?|constants?|information)",
 ]
 _DECLINE_RE = [re.compile(x, re.I) for x in _DECLINE_PATTERNS]
 
@@ -72,6 +75,10 @@ def is_decline(text):
         return True
     if not (NO_ANSWER.lower() in t.lower() or any(r.search(t) for r in _DECLINE_RE)):
         return False
+    # A reply whose last sentence is a decline is a decline, even if earlier sentences cite passages.
+    sents = [x for x in re.split(r"(?<=[.!?])\s+|\n+", t) if x.strip()]
+    if sents and (NO_ANSWER.lower() in sents[-1].lower() or any(r.search(sents[-1]) for r in _DECLINE_RE)):
+        return True
     # Hedge-then-answer: "The passages do not say this directly. However, based on passage [1], pH = 2."
     # If any sentence that is not itself a decline cites a passage, treat the reply as grounded.
     for sent in re.split(r"(?<=[.!?])\s+|\n+", t):
