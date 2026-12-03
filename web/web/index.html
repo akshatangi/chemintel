@@ -1,0 +1,315 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ChemIntel</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600&family=Literata:opsz,wght@7..72,400;7..72,500;7..72,600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<style>
+:root{
+  --paper:#EDF1F3; --sheet:#FBFCFC; --ink:#142329; --ink2:#51646D; --line:#CBD5DA;
+  --teal:#0B5563; --teal-soft:#D5E7EA; --amber:#9A5B00; --amber-soft:#F6E6C8;
+  --rose:#A3274F; --rose-soft:#F6DCE4; --slate-soft:#E1E6E9;
+  --serif:"Literata",Georgia,"Times New Roman",serif; --sans:"Hanken Grotesk",system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.5 var(--sans);-webkit-font-smoothing:antialiased}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+.app{display:grid;grid-template-columns:260px minmax(0,1fr) 380px;height:100vh}
+/* rail */
+.rail{border-right:1px solid var(--line);padding:22px 20px;display:flex;flex-direction:column;gap:22px;overflow:auto}
+.brand{font:600 22px/1 var(--serif);letter-spacing:-.01em}
+.brand small{display:block;font:400 12.5px/1.4 var(--sans);color:var(--ink2);margin-top:8px;letter-spacing:0}
+.nav{display:flex;flex-direction:column;gap:2px}
+.nav button{all:unset;cursor:pointer;padding:8px 10px;border-radius:6px;color:var(--ink2);font-weight:500}
+.nav button:hover{background:var(--slate-soft)}
+.nav button[aria-current=true]{background:var(--teal);color:#fff}
+.nav button:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+.group h3{font:600 13px/1 var(--sans);margin:0 0 10px;color:var(--ink)}
+.seg{display:flex;border:1px solid var(--line);border-radius:7px;overflow:hidden;background:var(--sheet)}
+.seg button{flex:1;border:0;background:none;padding:7px 4px;cursor:pointer;font-size:13px;color:var(--ink2)}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button[aria-pressed=true]{background:var(--teal-soft);color:var(--teal);font-weight:600}
+.row{display:flex;justify-content:space-between;align-items:center;font-size:13px;color:var(--ink2);margin-top:12px}
+.row span{display:flex;align-items:center;gap:8px}.row b{min-width:24px;text-align:right;color:var(--ink)}.row input[type=range]{width:100px;accent-color:var(--teal)}
+.row input[type=checkbox]{accent-color:var(--teal);width:16px;height:16px}
+.check{display:flex;gap:10px;align-items:flex-start;font-size:13px;color:var(--ink2);margin-top:12px;line-height:1.4}
+.drop{display:block;border:1.5px dashed var(--line);border-radius:8px;padding:14px;text-align:center;font-size:13px;color:var(--ink2);cursor:pointer;background:var(--sheet)}
+.drop.over,.drop:hover{border-color:var(--teal);color:var(--teal)}
+.pdfchip{display:flex;justify-content:space-between;gap:8px;align-items:center;font-size:13px;background:var(--teal-soft);color:var(--teal);padding:8px 10px;border-radius:7px}
+.pdfchip button{border:0;background:none;cursor:pointer;color:var(--teal);font-size:16px;line-height:1}
+.status{margin-top:auto;font-size:12.5px;color:var(--ink2);line-height:1.6}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#2E8B57;margin-right:6px}
+.dot.off{background:var(--rose)}
+/* main */
+.main{display:flex;flex-direction:column;min-width:0;height:100vh}
+.thread{flex:1;overflow:auto;padding:36px 48px 20px}
+.col{max-width:700px;margin:0 auto}
+.hero h1{font:500 38px/1.15 var(--serif);letter-spacing:-.02em;margin:40px 0 14px}
+.hero p{color:var(--ink2);max-width:520px;margin:0 0 26px;font-family:var(--serif);font-size:16px;line-height:1.6}
+.starters{display:flex;flex-direction:column;gap:8px;align-items:flex-start}
+.starters button{border:1px solid var(--line);background:var(--sheet);border-radius:8px;padding:10px 14px;cursor:pointer;text-align:left;font-size:14.5px}
+.starters button:hover{border-color:var(--teal);color:var(--teal)}
+.turn{margin-bottom:34px}
+.q{font:500 20px/1.35 var(--serif);margin:0 0 14px;letter-spacing:-.005em}
+.badge{display:inline-block;font-size:12.5px;font-weight:600;padding:3px 9px;border-radius:99px;margin-bottom:10px}
+.b-documents{background:var(--teal-soft);color:var(--teal)}
+.b-general,.b-groq,.b-groq_failed{background:var(--amber-soft);color:var(--amber)}
+.b-declined,.b-not_chemistry{background:var(--slate-soft);color:var(--ink2)}
+.b-error{background:var(--rose-soft);color:var(--rose)}
+.ans{font:400 16.5px/1.7 var(--serif);max-width:66ch}
+.ans p{margin:0 0 .9em}.ans ul,.ans ol{padding-left:1.3em;margin:0 0 .9em}
+.ans.general{border-left:3px solid var(--amber);padding-left:16px}
+.warnnote{font-size:13px;color:var(--amber);margin:-2px 0 10px;max-width:66ch}
+.cite{all:unset;cursor:pointer;font:600 11px/1 var(--sans);color:var(--teal);background:var(--teal-soft);border-radius:4px;padding:2px 5px;margin:0 1px;vertical-align:super}
+.cite:hover{background:var(--teal);color:#fff}
+.cite:focus-visible{outline:2px solid var(--teal)}
+.viewev{all:unset;cursor:pointer;font-size:13px;color:var(--teal);font-weight:600;text-decoration:underline;text-underline-offset:3px}
+.think{color:var(--ink2);font-family:var(--serif);display:flex;gap:10px;align-items:center}
+.think i{width:7px;height:7px;border-radius:50%;background:var(--teal);animation:p 1s infinite alternate}
+.think i:nth-child(2){animation-delay:.25s}.think i:nth-child(3){animation-delay:.5s}
+@keyframes p{from{opacity:.2}to{opacity:1}}
+.composer{border-top:1px solid var(--line);padding:16px 48px 22px;background:var(--paper)}
+.box{max-width:700px;margin:0 auto;display:flex;gap:10px;align-items:flex-end;background:var(--sheet);border:1px solid var(--line);border-radius:12px;padding:8px 8px 8px 16px}
+.box:focus-within{border-color:var(--teal)}
+.box textarea{flex:1;border:0;outline:0;resize:none;background:none;max-height:140px;padding:8px 0;font-size:15.5px}
+.send{border:0;background:var(--teal);color:#fff;border-radius:8px;padding:10px 18px;cursor:pointer;font-weight:600}
+.send:disabled{opacity:.5;cursor:default}
+.hint{max-width:700px;margin:8px auto 0;font-size:12px;color:var(--ink2)}
+/* evidence */
+.ev{border-left:1px solid var(--line);background:var(--sheet);height:100vh;overflow:auto;padding:24px 22px}
+.ev h2{font:600 15px/1.3 var(--sans);margin:0 0 4px}
+.ev .sub{font-size:12.5px;color:var(--ink2);margin:0 0 18px}
+.p{border:1px solid var(--line);border-radius:8px;padding:12px 14px;margin-bottom:12px;background:#fff}
+.p.hl{border-color:var(--teal);box-shadow:0 0 0 3px var(--teal-soft)}
+.p header{display:flex;gap:8px;align-items:baseline;justify-content:space-between;margin-bottom:6px}
+.p .n{font-weight:600;color:var(--teal)}
+.p .src{font-size:12px;color:var(--ink2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
+.p .sc{font-size:12px;color:var(--ink2);font-variant-numeric:tabular-nums}
+.p .tx{font:400 13.5px/1.6 var(--serif);max-height:7.4em;overflow:hidden;position:relative;cursor:pointer}
+.p.open .tx{max-height:none}
+.p:not(.open) .tx:after{content:"";position:absolute;inset:auto 0 0 0;height:2em;background:linear-gradient(transparent,#fff)}
+.empty{color:var(--ink2);font-family:var(--serif);font-size:14px}
+/* tools */
+.page{padding:36px 48px;overflow:auto;flex:1}
+.page h1{font:500 30px/1.2 var(--serif);margin:0 0 8px;letter-spacing:-.015em}
+.page p.lead{color:var(--ink2);font-family:var(--serif);max-width:60ch;margin:0 0 22px}
+.tbl{width:100%;max-width:900px;border-collapse:collapse;background:#fff;border:1px solid var(--line);border-radius:8px;overflow:hidden;font-size:14px}
+.tbl th,.tbl td{text-align:left;padding:9px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+.tbl th{background:var(--slate-soft);font-weight:600;font-size:13px}
+.btn{border:1px solid var(--teal);background:var(--teal);color:#fff;border-radius:8px;padding:9px 16px;cursor:pointer;font-weight:600}
+.btn.alt{background:none;color:var(--teal)}
+.inline{display:flex;gap:10px;max-width:700px;margin-bottom:20px}
+.inline input{flex:1;border:1px solid var(--line);border-radius:8px;padding:9px 12px;background:#fff}
+.note{font-size:13px;color:var(--ink2);margin-top:12px;max-width:70ch}
+.rx{background:#fff;border:1px solid var(--line);border-radius:8px;padding:12px 14px;margin-bottom:10px;max-width:760px}
+.hidden{display:none!important}
+@media(max-width:1100px){.app{grid-template-columns:220px minmax(0,1fr)}.ev{display:none}}
+@media(max-width:760px){.app{grid-template-columns:1fr;height:auto}.rail{border-right:0;border-bottom:1px solid var(--line)}.main{height:auto;min-height:100vh}.thread,.composer,.page{padding-left:18px;padding-right:18px}.hero h1{font-size:30px}}
+@media(prefers-reduced-motion:reduce){.think i{animation:none}}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="rail">
+    <div class="brand">ChemIntel<small>Chemistry answers that point to their sources.</small></div>
+    <nav class="nav" aria-label="Sections">
+      <button data-tab="ask" aria-current="true">Ask</button>
+      <button data-tab="sheet">Datasheet fields</button>
+      <button data-tab="rx">Reaction precedents</button>
+    </nav>
+    <div class="group">
+      <h3>Search in</h3>
+      <div class="seg" id="src" role="group" aria-label="Knowledge source">
+        <button data-v="chempile" aria-pressed="true">ChemPile</button>
+        <button data-v="pdf" aria-pressed="false">My PDF</button>
+        <button data-v="both" aria-pressed="false">Both</button>
+      </div>
+      <div class="row"><label for="k">Passages</label><span><input id="k" type="range" min="1" max="8" value="3"> <b id="kv">3</b></span></div>
+      <div class="row"><label for="t">Temperature</label><span><input id="t" type="range" min="0" max="1" step="0.05" value="0.2"> <b id="tv">0.2</b></span></div>
+      <label class="check"><input id="gen" type="checkbox" checked> If the documents have no answer, answer from the model's own knowledge (labelled)</label>
+    </div>
+    <div class="group">
+      <h3>PDF</h3>
+      <div id="pdfzone"><label class="drop" id="drop" for="pdf">Drop a text PDF here or click to choose<input id="pdf" type="file" accept="application/pdf" hidden></label></div>
+    </div>
+    <div class="status" id="status">Connecting...</div>
+  </aside>
+
+  <main class="main" id="tab-ask">
+    <div class="thread" id="thread"><div class="col" id="col">
+      <section class="hero" id="hero">
+        <h1>Ask a chemistry question.</h1>
+        <p>Answers come from passages in the ChemPile LibreTexts subset or your own PDF. Each claim carries a number you can open to read the exact passage. If the passages do not cover it, the answer says so.</p>
+        <div class="starters">
+          <button>What is the pH of 0.01 M HCl, and why?</button>
+          <button>By how much does 1 mole of CaCl2 in 1 kg of water raise the boiling point?</button>
+          <button>Why does adding salt raise the boiling point of water?</button>
+        </div>
+      </section>
+    </div></div>
+    <div class="composer">
+      <form class="box" id="form">
+        <textarea id="q" rows="1" placeholder="Type a chemistry question" aria-label="Question"></textarea>
+        <button class="send" id="send" type="submit">Ask</button>
+      </form>
+      <div class="hint">Enter to send, Shift+Enter for a new line. Retrieved text is source material, not a verified answer.</div>
+    </div>
+  </main>
+
+  <main class="main hidden" id="tab-sheet">
+    <div class="page">
+      <h1>Datasheet fields</h1>
+      <p class="lead">Pulls values such as flash point, boiling point and density out of the uploaded PDF using text patterns. Each row names the page it came from.</p>
+      <button class="btn" id="extract">Extract fields from my PDF</button>
+      <div id="sheetout" style="margin-top:20px"></div>
+    </div>
+  </main>
+
+  <main class="main hidden" id="tab-rx">
+    <div class="page">
+      <h1>Reaction precedents</h1>
+      <p class="lead">Finds recorded reactions with similar wording. This is lookup, not a prediction that a reaction will work. The bundled records are synthetic test data.</p>
+      <form class="inline" id="rxform"><input id="rxq" value="acetic acid and ethanol esterification" aria-label="Reaction query"><button class="btn" type="submit">Find</button></form>
+      <div id="rxout"></div>
+    </div>
+  </main>
+
+  <aside class="ev" id="ev" aria-live="polite">
+    <h2>Evidence</h2>
+    <p class="sub" id="evsub">Passages used for the selected answer appear here.</p>
+    <div id="evlist"><p class="empty">Nothing yet.</p></div>
+  </aside>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js" defer></script>
+<script>
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const state={source:"chempile",turns:[],busy:false};
+const esc=s=>s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+
+function md(text){
+  const blocks=esc(text).split(/\n{2,}/);
+  return blocks.map(b=>{
+    const lines=b.split("\n");
+    if(lines.every(l=>/^\s*[-*]\s+/.test(l))) return "<ul>"+lines.map(l=>"<li>"+l.replace(/^\s*[-*]\s+/,"")+"</li>").join("")+"</ul>";
+    if(lines.every(l=>/^\s*\d+[.)]\s+/.test(l))) return "<ol>"+lines.map(l=>"<li>"+l.replace(/^\s*\d+[.)]\s+/,"")+"</li>").join("")+"</ol>";
+    return "<p>"+b.replace(/\n/g,"<br>")+"</p>";
+  }).join("").replace(/\*\*(.+?)\*\*/g,"<b>$1</b>");
+}
+function withCites(html,id,n){
+  return html.replace(/\[(\d{1,2})\](?!\()/g,(m,d)=>+d>=1&&+d<=n?`<button class="cite" data-turn="${id}" data-n="${d}" aria-label="Open passage ${d}">${d}</button>`:m);
+}
+function typeset(el){
+  if(window.renderMathInElement) try{renderMathInElement(el,{delimiters:[{left:"$$",right:"$$",display:true},{left:"\\[",right:"\\]",display:true},{left:"\\(",right:"\\)",display:false},{left:"$",right:"$",display:false}],throwOnError:false})}catch(e){}
+}
+const MODES={
+  documents:["b-documents","Based on the retrieved passages"],
+  general:["b-general","Not in the documents. Model's own knowledge"],
+  groq:["b-groq","Not in the documents. Answered from general knowledge"],
+  groq_failed:["b-groq_failed","Not in the documents. Online model unreachable, local model answered"],
+  not_chemistry:["b-not_chemistry","Not a chemistry question"],
+  declined:["b-declined","Not found in the documents"],
+  error:["b-error","Something went wrong"]};
+
+function showEvidence(i,hl){
+  const t=state.turns[i]; state.sel=i;
+  $("#evsub").textContent=t.passages.length?`For: ${t.q.length>60?t.q.slice(0,60)+"...":t.q}`:"No passages were retrieved.";
+  $("#evlist").innerHTML=t.passages.length?t.passages.map(p=>`<article class="p${p.n===hl?" hl open":""}" id="p${p.n}">
+    <header><span class="n">${p.n}</span><span class="src" title="${esc(p.source)}">${esc(p.source||"")}</span><span class="sc">score ${p.score}</span></header>
+    <div class="tx">${esc(p.text)}</div></article>`).join(""):'<p class="empty">Nothing retrieved.</p>';
+  typeset($("#evlist"));
+  $$("#evlist .tx").forEach(x=>x.onclick=()=>x.parentElement.classList.toggle("open"));
+  if(hl){const el=$("#p"+hl);el&&el.scrollIntoView({block:"nearest",behavior:"smooth"})}
+}
+
+async function ask(q){
+  if(state.busy||!q.trim())return; state.busy=true; $("#send").disabled=true;
+  $("#hero")&&$("#hero").remove();
+  const i=state.turns.length, turn={q,passages:[]}; state.turns.push(turn);
+  const el=document.createElement("section"); el.className="turn";
+  el.innerHTML=`<h2 class="q">${esc(q)}</h2><div class="think" role="status"><i></i><i></i><i></i> Searching passages and writing the answer</div>`;
+  $("#col").appendChild(el); $("#thread").scrollTop=1e9;
+  try{
+    const r=await fetch("/api/ask",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({question:q,k:+$("#k").value,source:state.source,allow_general:$("#gen").checked,temperature:+$("#t").value})});
+    const d=await r.json(); if(!r.ok) throw new Error(d.detail||r.statusText);
+    turn.passages=d.passages||[];
+    const [cls,label]=MODES[d.mode]||MODES.error;
+    let body;
+    if(d.mode==="error") body=`<div class="ans"><p>${esc(d.error)}</p></div>`;
+    else{
+      const cited=d.mode==="documents";
+      body=`<div class="ans ${["general","groq","groq_failed"].includes(d.mode)?"general":""}">${cited?withCites(md(d.answer),i,turn.passages.length):md(d.answer)}</div>`;
+    }
+    const note=["general","groq","groq_failed"].includes(d.mode)?`<p class="warnnote">Not backed by the sources. Verify before relying on it.</p>`:"";
+    el.innerHTML=`<h2 class="q">${esc(q)}</h2><span class="badge ${cls}">${label}</span>${note}${body}<p><button class="viewev" data-turn="${i}">See the ${turn.passages.length} retrieved passages</button></p>`;
+    typeset(el); showEvidence(i);
+  }catch(e){
+    el.innerHTML=`<h2 class="q">${esc(q)}</h2><span class="badge b-error">Something went wrong</span><div class="ans"><p>${esc(String(e.message||e))}</p></div>`;
+  }
+  state.busy=false; $("#send").disabled=false; $("#thread").scrollTop=1e9;
+}
+
+document.addEventListener("click",e=>{
+  const c=e.target.closest(".cite"); if(c) return showEvidence(+c.dataset.turn,+c.dataset.n);
+  const v=e.target.closest(".viewev"); if(v) return showEvidence(+v.dataset.turn);
+  const s=e.target.closest(".starters button"); if(s) ask(s.textContent);
+});
+$("#form").onsubmit=e=>{e.preventDefault();const q=$("#q").value;$("#q").value="";$("#q").style.height="";ask(q)};
+$("#q").addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();$("#form").requestSubmit()}});
+$("#q").addEventListener("input",e=>{e.target.style.height="auto";e.target.style.height=e.target.scrollHeight+"px"});
+$$("#src button").forEach(b=>b.onclick=()=>{state.source=b.dataset.v;$$("#src button").forEach(x=>x.setAttribute("aria-pressed",x===b))});
+$("#k").oninput=e=>$("#kv").textContent=e.target.value; $("#t").oninput=e=>$("#tv").textContent=(+e.target.value).toFixed(2).replace(/0$/,"");
+$$(".nav button").forEach(b=>b.onclick=()=>{
+  $$(".nav button").forEach(x=>x.setAttribute("aria-current",x===b));
+  ["ask","sheet","rx"].forEach(t=>$("#tab-"+t).classList.toggle("hidden",t!==b.dataset.tab));
+  $("#ev").classList.toggle("hidden",b.dataset.tab!=="ask");
+});
+
+/* PDF */
+function renderPdf(info){
+  const z=$("#pdfzone");
+  if(!info){z.innerHTML='<label class="drop" id="drop" for="pdf">Drop a text PDF here or click to choose<input id="pdf" type="file" accept="application/pdf" hidden></label>';bindPdf();return}
+  z.innerHTML=`<div class="pdfchip"><span>${esc(info.name||"PDF")}: ${info.pages_with_text}/${info.pages} pages, ${info.passages} passages</span><button aria-label="Remove PDF" title="Remove">&times;</button></div>`+
+    (info.pages_with_text===0?'<p class="note">No extractable text. This may be a scanned PDF; OCR is not included.</p>':"");
+  z.querySelector("button").onclick=async()=>{await fetch("/api/pdf",{method:"DELETE"});renderPdf(null);if(state.source!=="chempile")$$("#src button")[0].click()};
+}
+async function uploadPdf(f){
+  if(!f)return; const fd=new FormData(); fd.append("file",f);
+  $("#pdfzone").innerHTML='<div class="note">Reading PDF...</div>';
+  const r=await fetch("/api/pdf",{method:"POST",body:fd}); const d=await r.json();
+  if(!r.ok){renderPdf(null);alert(d.detail||"Upload failed");return}
+  renderPdf(d); $$("#src button")[2].click();
+}
+function bindPdf(){
+  const d=$("#drop"),i=$("#pdf"); if(!d)return;
+  i.onchange=()=>uploadPdf(i.files[0]);
+  ["dragover","dragenter"].forEach(n=>d.addEventListener(n,e=>{e.preventDefault();d.classList.add("over")}));
+  ["dragleave","drop"].forEach(n=>d.addEventListener(n,e=>{e.preventDefault();d.classList.remove("over")}));
+  d.addEventListener("drop",e=>uploadPdf(e.dataTransfer.files[0]));
+}
+bindPdf();
+
+$("#extract").onclick=async()=>{
+  const out=$("#sheetout"); const r=await fetch("/api/datasheet"); const d=await r.json();
+  if(!r.ok){out.innerHTML=`<p class="note">${esc(d.detail)} Use the PDF box on the left.</p>`;return}
+  out.innerHTML=d.fields.length?`<table class="tbl"><tr><th>Field</th><th>Value</th><th>Unit</th><th>Source</th><th>Evidence</th></tr>${d.fields.map(f=>`<tr><td>${esc(f.field||"")}</td><td>${esc(String(f.value??""))}</td><td>${esc(f.unit||"")}</td><td>${esc(f.source||"")}</td><td>${esc(f.evidence||"")}</td></tr>`).join("")}</table><p class="note">Values are copied from the text by patterns. Not checked by a chemist; fields not listed were not found.</p>`:'<p class="note">No known fields found in the text.</p>';
+};
+$("#rxform").onsubmit=async e=>{
+  e.preventDefault(); const r=await fetch("/api/reactions?q="+encodeURIComponent($("#rxq").value)); const d=await r.json();
+  if(!r.ok){$("#rxout").innerHTML=`<p class="note">${esc(d.detail)}</p>`;return}
+  $("#rxout").innerHTML=(d.hits.length?d.hits.map(h=>`<div class="rx"><b>${esc(h.reactants||"")} &rarr; ${esc(h.products||"")}</b><br>Conditions: ${esc(h.conditions||"")}<br><span class="note">Source: ${esc(h.source||"")}</span></div>`).join(""):'<p class="note">No close precedent found.</p>')+`<p class="note">${esc(d.disclaimer)}</p>`;
+};
+
+fetch("/api/status").then(r=>r.json()).then(s=>{
+  $("#status").innerHTML=`<span class="dot ${s.passages?"":"off"}"></span>${s.passages.toLocaleString()} passages indexed<br>Local model: ${esc(s.model)}<br>Online fallback: ${s.groq?"on":"off (no key)"}`;
+  if(s.pdf)renderPdf(s.pdf);
+}).catch(()=>{$("#status").innerHTML='<span class="dot off"></span>Server not reachable'});
+</script>
+</body>
+</html>
