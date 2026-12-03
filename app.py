@@ -6,7 +6,7 @@ import streamlit as st
 sys.path.insert(0, os.path.dirname(__file__))
 from chemintel.bm25 import BM25Index
 from chemintel.pdfqa import build_pdf_index, search_many
-from chemintel.generators import HFGenerator, OpenAICompatGenerator, build_rag_prompt
+from chemintel.generators import HFGenerator, OpenAICompatGenerator, answer_question
 
 st.set_page_config(page_title="ChemIntel", layout="wide")
 st.title("ChemIntel: retrieval-grounded chemistry assistant")
@@ -29,6 +29,7 @@ with st.sidebar:
     st.header("Settings")
     index_path = st.text_input("BM25 index file", "data10000/bm25.pkl" if os.path.exists("data10000/bm25.pkl") else "data3000/bm25.pkl")
     k = st.slider("Passages to retrieve", 1, 8, 3)
+    allow_general = st.checkbox("If the documents have no answer, answer chemistry questions from the model's own knowledge", value=True)
     kind = st.selectbox("Generator", ["None (retrieval only)", "Local Hugging Face model", "OpenAI-compatible endpoint (e.g. LM Studio, Ollama)"], index=2)
     model = base_url = key = adapter = ""
     if kind.startswith("Local"):
@@ -78,16 +79,24 @@ if st.button("Ask", type="primary") and q.strip():
                 st.caption(p["source"])
     with left:
         st.subheader("Answer")
-        if not passages:
-            st.warning("No passage in the selected source shares any word with the question, so no answer is generated.")
-        elif kind.startswith("None"):
+        if kind.startswith("None"):
             st.info("No generator is configured, so no answer is generated. The retrieved passages on the right are the output. "
                     "Choose a generator in the sidebar to get a written answer.")
         else:
             try:
                 with st.spinner("Generating..."):
                     gen = get_generator(kind, model, adapter, base_url, key)
-                    st.write(gen.generate(build_rag_prompt(q, passages), temperature=temp))
+                    text, mode = answer_question(gen, q, passages, temperature=temp, allow_general=allow_general)
+                if mode == "documents":
+                    st.caption("Answer based on the retrieved passages.")
+                    st.write(text)
+                elif mode == "general":
+                    st.warning("Not found in the documents. The answer below comes from the model's own knowledge and is not backed by the sources, so verify it.")
+                    st.write(text)
+                elif mode == "not_chemistry":
+                    st.info(text)
+                else:
+                    st.warning(text)
             except Exception as e:
                 st.error(f"Generator failed: {e}")
 
